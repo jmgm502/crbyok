@@ -7,7 +7,7 @@ mod protocol;
 use std::sync::Arc;
 
 use axum::{
-    extract::State,
+    extract::{DefaultBodyLimit, State},
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -87,6 +87,7 @@ pub fn router(
             provider,
             native,
         })
+        .layer(DefaultBodyLimit::max(32 * 1024 * 1024))
 }
 
 fn api_error(status: StatusCode, message: impl std::fmt::Display) -> Response {

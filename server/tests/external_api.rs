@@ -127,6 +127,40 @@ async fn management_settings_enable_the_external_route_without_restart() {
     );
 }
 
+#[tokio::test]
+async fn external_api_accepts_request_bodies_above_default_body_limit() {
+    let (router, provider, store, _directory) = setup().await;
+    store
+        .set_external_api_settings(ExternalApiSettingsInput {
+            enabled: true,
+            api_key: Some("secret".into()),
+            clear_credential: false,
+        })
+        .await
+        .unwrap();
+    provider.push(vec![
+        ModelEvent::TextDelta("accepted".into()),
+        ModelEvent::Done(FinishReason::Stop),
+    ]);
+
+    let large_content = "x".repeat(2 * 1024 * 1024);
+    let (status, body) = send(
+        router,
+        "POST",
+        "/byok/v1/chat/completions",
+        Some("secret"),
+        json!({
+            "model": "work/qwen/model",
+            "messages": [{"role": "user", "content": large_content}],
+        }),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("accepted"), "{body}");
+    assert_eq!(provider.requests().len(), 1);
+}
+
 async fn send(
     router: axum::Router,
     method: &str,
